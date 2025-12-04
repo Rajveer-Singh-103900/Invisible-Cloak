@@ -28,48 +28,45 @@ def setup_camera():
             print("Invalid input. Please enter a number or 'q'.")
 
 def get_color_settings():
-    """Prompts the user to select the cloak color and returns the HSV ranges."""
+    """Prompts the user to select Red or Blue and returns the HSV ranges."""
     while True:
         print("\n--- Choose your Cloak Color ---")
-        print("'r' - Red (Bright Red Cloth)")
-        print("'b' - Blue (Bright Blue Cloth)")
-        print("'h' - Your Hoodie (Dark Brown/Grey)")
-        print("'q' - Quit Program") # Added Quit option here
+        print("'r' - Red (Requires bright red cloth)")
+        print("'b' - Blue (Requires bright blue cloth)")
+        print("'q' - Quit Program")
+        
         color_choice = input("Enter choice: ").lower()
         
         if color_choice == 'q':
             print("Exiting program.")
             exit()
+            
         elif color_choice == 'r':
             print("Selected Red Cloak.")
+            # Red is special: it's at the start (0-10) AND end (170-180) of the HSV spectrum.
             return {
                 'name': 'Red',
+                # Lower Red range
                 'mask1_low': np.array([0, 120, 70]),   
                 'mask1_high': np.array([10, 255, 255]),
+                # Upper Red range
                 'mask2_low': np.array([170, 120, 70]), 
                 'mask2_high': np.array([180, 255, 255])
             }
+            
         elif color_choice == 'b':
             print("Selected Blue Cloak.")
             return {
                 'name': 'Blue',
+                # Blue is generally in the 100-130 Hue range
                 'mask1_low': np.array([90, 100, 100]), 
                 'mask1_high': np.array([130, 255, 255]),
                 'mask2_low': None, 
                 'mask2_high': None
             }
-        elif color_choice == 'h':
-            print("Selected Custom Hoodie Mode.")
-            # Tuned for Dark Brown/Taupe Hoodie
-            return {
-                'name': 'My Hoodie',
-                'mask1_low': np.array([5, 20, 30]), 
-                'mask1_high': np.array([25, 140, 160]),
-                'mask2_low': None, 
-                'mask2_high': None
-            }
+            
         else:
-            print("Invalid choice. Please enter 'r', 'b', 'h', or 'q'.")
+            print("Invalid choice. Please enter 'r', 'b', or 'q'.")
 
 # --- MAIN EXECUTION ---
 
@@ -92,7 +89,7 @@ if not ret:
     exit()
 
 background = np.flip(background, axis=1)
-print(f"Background captured. Wear your **{color_data['name']}** and step in!")
+print(f"Background captured. Wear your **{color_data['name']}** cloth and step in!")
 
 # Fix for Mac Retina Display (Makes window resizable)
 cv2.namedWindow("Invisible Cloak - Press 'q' to Quit", cv2.WINDOW_NORMAL)
@@ -118,17 +115,19 @@ while cap.isOpened():
         mask = mask1 
 
     # Refine the mask (Noise Removal)
+    # 1. Morphological Open: Removes white dots (noise) from the background
+    # 2. Dilate: Expands the mask slightly to cover the edges of the cloth
     kernel = np.ones((5, 5), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
     mask = cv2.dilate(mask, kernel, iterations=1) 
 
-    # Create inverse mask for the visible parts
+    # Create inverse mask for the visible parts (Show everything that ISN'T the cloak)
     mask_inverse = cv2.bitwise_not(mask)
 
-    # Segment the actual frame (Everything EXCEPT the cloak)
+    # Segment the actual frame (Current You)
     foreground = cv2.bitwise_and(img, img, mask=mask_inverse)
 
-    # Segment the background (ONLY where the cloak is)
+    # Segment the background (Old Background)
     invisible_area = cv2.bitwise_and(background, background, mask=mask)
 
     # Combine them
@@ -138,7 +137,7 @@ while cap.isOpened():
     cv2.putText(final_output, "Invisible Cloak Project", (10, 30), 
                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
     cv2.putText(final_output, "Press 'q' to Quit", (10, 450), 
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2) # Added specific Quit text at bottom
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
     cv2.putText(final_output, f"Mode: {color_data['name']}", (10, 60), 
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 1)
 
